@@ -1,4 +1,4 @@
-# 小 Base 列舉與常數
+# Base 列舉與常數
 
 資料更新日期：2026-11-27
 
@@ -26,3 +26,6 @@
 | [TextTypeEstr](../Enums/TextTypeEstr.cs) | 文字輸入與前端驗證使用的類型字串；不保證後端套用同名驗證。 |
 | [UpFileTypeEnum](../Enums/UpFileTypeEnum.cs) | 上傳檔案的副檔名分類，供 _File.TypeToExts 產生清單；不驗證檔案內容。 |
 | [ValidTypeEstr](../Enums/ValidTypeEstr.cs) | 前端欄位驗證的類型標記。 |
+| [XiEstr](../Enums/XiEstr.cs) | 定義 Xi 輸入欄位元件名稱，供程式選用元件。 |
+
+- 包含 BaseApi、BaseWeb 使用的授權、查詢、驗證、內容類型及輸入元件常數。

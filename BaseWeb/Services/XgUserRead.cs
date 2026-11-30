@@ -14,12 +14,12 @@ namespace BaseWeb.Services
     public class XgUserRead
     {
         //for controller Read()
-        public async Task<ActionResult> ReadA(Controller ctrl)
+        public async Task<ActionResult> ReadA(Controller ctrl, bool userDeptIsNeed)
         {
             await using var db = new Db();
             ctrl.ViewBag.Roles = await _XgCode.RolesA(db);
             ctrl.ViewBag.Depts = await _XgCode.DeptsA(db);
-            return ctrl.View("~/Views/XgUser/Read.cshtml");
+            return ctrl.View("~/Views/XgUser/Read.cshtml", userDeptIsNeed);
         }
 
         private readonly ReadDto dto = new()

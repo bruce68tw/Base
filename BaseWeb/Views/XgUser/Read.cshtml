@@ -1,4 +1,5 @@
-﻿<script @_Fun2.Script("XgUser")></script>
+﻿@model Boolean
+<script @_Fun2.Script("XgUser")></script>
 <vc:xg-prog-path />
 <div class="x-prog">
     <div id="divRead">
@@ -8,7 +9,7 @@
                 <vc:xg-find-tbar dto='new() { HasReset = true }' />
             </div>
             <vc:xi-text dto='new() { Title = "用戶名稱", Fid = "Name", MaxLen = 20 }' />
-            @*<vc:xi-select dto='new() { Title = "部門", Fid = "DeptId", Rows = ViewBag.Depts }' />*@
+            <vc:xi-select dto='new() { Title = "部門", Fid = "DeptId", Rows = ViewBag.Depts, Required = Model }' />
         </form>
 
         <div class='x-btns-box'>

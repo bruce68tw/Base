@@ -27,7 +27,7 @@ Item2-項目2-URM
 ### 編輯3. 請一次提供全部資料表的畫面欄位名稱清單。每張表各列一行，例如 CustMsg: CustName, Email, Phone, Created。
 
 - **問題處理規則**
-  1. 依照 `../get-field-sname.md`，查找欄位顯示名稱。
+  1. 依照 `../../get-field-sname.md`，查找欄位顯示名稱。
   2. 將用戶輸入的每個欄位的轉成格式: 欄位名稱-中文名-欄位種類，例如: CustName-客戶名稱-文字，做為下個題目的內容。
   3. 欄位種類清單為: 文字、數字、下拉、日期、唯讀、Check、Radio、
   4. 下拉與 Radio 欄位須在種類後附上選項來源，格式為 `XpCode-<Type>`、`Table-<Name>` 或 `自訂`。例如 `Item1-項目-下拉-XpCode-ItemType`。

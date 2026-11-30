@@ -6,8 +6,8 @@ description: 生成 MVC CRUD 功能的程式檔案到用戶指定的應用專案
 # 產生 MVC CRUD 程式
 
 ## 規則
-  1. 先讀取 `../how-ask-question.md`，依其中的流程收集下列答案，經使用者確認需求摘要後生成檔案。
-  2. 遇到參考檔案簡寫時，先讀取 `../how-ref-file.md`，依其中的規則定位並讀取參考檔案。
+  1. 先讀取 `../../how-ask-question.md`，依其中的流程收集下列答案，經使用者確認需求摘要後生成檔案。
+  2. 遇到參考檔案簡寫時，先讀取 `../../how-ref-file.md`，依其中的規則定位並讀取參考檔案。
 
 ## 問題
 
@@ -28,7 +28,6 @@ description: 生成 MVC CRUD 功能的程式檔案到用戶指定的應用專案
 
 - **程式實作規則**　
   1. 以功能名稱 `xxx` 為例，固定生成 Controller（`Controllers/xxxController.cs`）、查詢 Service（`Services/xxxRead.cs`）、查詢 View（`Views/xxx/Read.cshtml`）及 TypeScript（`_src/tsView/xxx.ts`）。若功能包含編輯，再生成編輯 Service（`Services/xxxEdit.cs`）及編輯 View（`Views/xxx/Edit.cshtml`）。
-  2. 最後生成檔案時，如果原檔案已經存在，則原檔名後面加上 "-x", 其中 "x" 為不重複的序號，例如: ItemController.cs-2
 
 ### 總覽3. 要產生的那一種查詢功能種類(單選)? 1.包含編輯, 2.單純查詢, 3.統計圖
 
@@ -38,10 +37,10 @@ description: 生成 MVC CRUD 功能的程式檔案到用戶指定的應用專案
 ### 查詢1. 請輸入查詢欄位清單(只寫名稱, 逗號分隔)? 例如: CustName, Email, Phone, Created
 
 - **問題處理規則**
-  1. 先讀取 `../get-field-sname.md`，依其中的規則查找欄位顯示名稱。
+  1. 先讀取 `../../get-field-sname.md`，依其中的規則查找欄位顯示名稱。
   2. 將用戶輸入的每個欄位的轉成格式: 欄位名稱-中文名-欄位種類，例如: CustName-客戶名稱-文字，做為下個題目的內容。
   3. 欄位種類清單為: 文字、數字、下拉、日期。
-  4. 如果是下拉欄位，後面要加上額外資訊，參考 `../get-source-items.md`
+  4. 如果是下拉欄位，後面要加上額外資訊，參考 `../../get-source-items.md`
   5. 如果沒有查詢欄位，則省略後面的查詢2、3題
 
 ### 查詢2. 請調整以下查詢欄位的內容和先後位置，每行一個欄位。
@@ -87,7 +86,7 @@ Created-建檔日期-日期
 ### 查詢4. 請輸入查詢結果的欄位名稱，以逗號分隔。例如 CustName, MsgNo, Email, Phone, Created
 
 - **問題處理規則**
-  1. 依照 `../get-field-sname.md`，查找欄位顯示名稱。
+  1. 依照 `../../get-field-sname.md`，查找欄位顯示名稱。
   2. 系統自動補上顯示名稱，以 `欄位名稱-顯示名稱` 格式帶入查詢 5，例如 `CustName-客戶名稱`。
 
 ### 查詢5. 請確認以下查詢結果欄位的先後順序，並進行調整。
@@ -114,3 +113,6 @@ Created-建檔日期
 
 ### 結論. 可以依這份摘要產生程式嗎？
 
+## 寫入與驗證
+
+- 寫入前讀取 `../../gen-crud-file-rules.md`，依其中規則備份、寫入與驗證檔案。

@@ -3,7 +3,7 @@
 ## 專案概況與入口
 
 - 本庫提供其他 C# 專案參照的共用類別庫。目前各現用專案的目標框架為 `net8.0`。目標框架、套件與專案相依以各模組的 `.csproj` 為準。
-- 選用模組或查找子專案入口時，先讀取 `.agents/skills/projects-intro.md`，再依任務查閱對應的子專案總覽。
+- 選用模組或查找子專案入口時，先讀取 `.agents/projects-intro.md`，再依任務查閱對應的子專案總覽。
 - [Readme-TW.md](Readme-TW.md) 提供早期四個專案的介紹。
 
 ## 工作與驗證方式
@@ -22,7 +22,7 @@
 - 遵循 [.gitignore](.gitignore)，避免納入建置產物；勿把實際金鑰、密碼或連線資訊寫入指引。
 
 - 查找 Base 共用程式時，先讀取 `.agents/skills/0-find-base-code/SKILL.md`，依需求查閱相關模組的使用 skill 與來源，優先呼叫符合需求的既有共用函式，避免重寫相同邏輯；完成時交代關鍵重用結果或自行實作的原因。
-- 跨模組與應用的前端／後端開發慣例請先讀取 `.agents/skills/coding-rules.md`，按任務讀取對應規則；各模組 API 用法仍留在原有模組 skill。
+- 跨模組與應用的前端／後端開發慣例請先讀取 `.agents/coding-rules.md`，按任務讀取對應規則；各模組 API 用法仍留在原有模組 skill。
 
 ## 知識整理原則
 
@@ -30,7 +30,7 @@
 - 本檔只保留長期有效、跨任務適用的約定、入口與已確認的驗證方式；新發現須有檔案或實際執行依據，不確定處明確標記。
 - 詳細模組知識優先引用現有文件與原始碼，避免在此複製大量內容；文件與實作不一致時，記錄差異再核對。
 - 穩定、可重複的流程可整理為 skills；臨時進度、猜測與單次操作紀錄不當作長期規則。
-- 在 Markdown 中引用 skill 或共用指引時，明寫讀取動作，並用反引號標示相對於目前文件的路徑。例如「先讀取 `.agents/skills/ask-question.md`，依其中的流程收集需求」。
+- 在 Markdown 中引用 skill 或共用指引時，明寫讀取動作，並用反引號標示相對於目前文件的路徑。例如「先讀取 `.agents/ask-question.md`，依其中的流程收集需求」。
 - 各獨立 `.csproj` 子專案在自己的 `.agents/skills/` 維護 skills 原始檔；從大 Base 儲存庫工作時，依需要讀取子專案 skill，不假設根目錄會自動遞迴探索。跨應用的發現與使用留待未來插件封裝處理，本次不安裝或發佈。
 - 新增、搬移或刪除子專案的專用 skill 時，同步更新該子專案的 `.agents/skills/0-overview/SKILL.md`，確保清單中的每項都有有效連結與一句適用情境。大 Base 根總覽只在模組清單或用途變動時同步更新。
 - 使用 `Base/Base.csproj` 的應用端整合，參考 [base-overview](Base/.agents/skills/0-overview/SKILL.md)；只涵蓋 Base 程式庫，詳細 API 按需載入其 references。程式參照不代表應用端已載入此 skill。
