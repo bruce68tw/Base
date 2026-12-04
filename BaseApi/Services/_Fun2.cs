@@ -60,13 +60,16 @@ namespace BaseApi.Services
             return $"{DirTpl}{(hasLocale ? _Locale.GetLocale() : "")}/{fileName}";
         }
 
-        //傳回 script src 文字, 加上時間序號做為url後面亂數
-        /// <summary>組合模組腳本路徑、nonce 與時間戳記查詢參數。</summary>
+        /// <summary>
+        /// 組合模組腳本路徑、nonce 與時間戳記查詢參數。
+        /// </summary>
         /// <param name="prog">對應 jsView 目錄下的腳本名稱</param>
-        public static IHtmlContent Script(string prog)
+        public static IHtmlContent Script(string prog, bool isExt = false)
         {
             var time = DateTime.Now.ToString("HHmmssfff");
-            return new HtmlString($"type=\"module\" nonce=\"{Nonce}\" src=\"/jsView/{prog}.js?v={time}\"");
+            var subDir = isExt ? "ext" : "jsView";
+            //return new HtmlString($"type=\"module\" nonce=\"{Nonce}\" src=\"/{subDir}/{prog}.js?v={time}\"");
+            return new HtmlString($"nonce=\"{Nonce}\" src=\"/{subDir}/{prog}.js?v={time}\"");
         }
 
         /*

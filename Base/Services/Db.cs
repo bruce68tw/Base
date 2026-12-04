@@ -25,6 +25,8 @@ namespace Base.Services
         //status
         private bool _status;    //db status
 
+        private string _error;    //error msg of execute sql
+
         //sql args pairs, ex:"UserId","001",,,
         private List<object>? _sqlArgs;
 
@@ -514,6 +516,7 @@ namespace Base.Services
         /// <param name="sqlArgs">依名稱和值交錯排列的 SQL 參數清單</param>
         public async Task<int> ExecSqlA(string sql, List<object>? sqlArgs = null)
         {
+            _error = "";
             if (!await InitCmdA(sql, sqlArgs)) return 0;
 
             try
@@ -539,9 +542,15 @@ namespace Base.Services
                     result = -1;
                 }
 
+                _error = ex.Message;
                 await _Log.ErrorRootA($"Db.ExecSqlA() error: {ex.Message}\nsql: {GetSqlText(sql)}");
                 return result;
             }
+        }
+
+        public string GetError()
+        {
+            return _error;
         }
 
         /// <summary>
