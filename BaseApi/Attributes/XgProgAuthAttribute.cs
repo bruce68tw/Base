@@ -32,11 +32,11 @@ namespace BaseApi.Attributes
         {
             //1.check program right
             var ctrl = (_ctrl == "")
-                ? (string)context.RouteData.Values["Controller"]  //ctrl name
+                ? (string)context.RouteData.Values["Controller"]!  //ctrl name
                 : _ctrl;
             var baseUser = _Fun.GetBaseUser();
             var isLogin = (baseUser.UserId != "");
-            if (isLogin && _Auth.CheckAuth(ctrl, _crudEnum, baseUser.ProgAuthStrs))
+            if (isLogin && _Auth.CheckAuth(ctrl!, _crudEnum, baseUser.ProgAuthStrs))
             {
                 //case of ok
                 base.OnActionExecuting(context);
