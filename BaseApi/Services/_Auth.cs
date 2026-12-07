@@ -276,6 +276,7 @@ order by Sort
             var sql = $@"
 select Code, Name, Url, Sort
 from dbo.XpProg
+where Status=1
 order by Sort
 ";
             var menus = await _Db.GetModelsA<MenuDto>(sql);

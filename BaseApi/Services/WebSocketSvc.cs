@@ -1,4 +1,4 @@
-using Newtonsoft.Json;
+﻿using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -92,6 +92,10 @@ namespace BaseApi.Services
         /// 判斷目前狀態是否為 Open。
         /// </summary>
         public bool IsOpen => State == WebSocketState.Open;
+
+        public WebSocketCloseStatus? CloseStatus => _socket?.CloseStatus;
+
+        public string? CloseStatusDescription => _socket?.CloseStatusDescription;
 
         /// <summary>
         /// 接收完整文字或二進位訊息並以 UTF-8 解碼；關閉回傳 null，超過位元組上限會拋出。

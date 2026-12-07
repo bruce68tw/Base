@@ -484,8 +484,8 @@ namespace BaseWeb.Services
                 min = dt.Minute.ToString();
             }
 
-            var html = string.Format($@"
-<div data-fid='{0}' data-type='{InputTypeEstr.DateTime}' class='xi-box {1}' {2}>
+            var html = string.Format(@"
+<div data-fid='{0}' data-type='{6}' class='xi-box {1}' {2}>
     {3}
     {4}
     <span>:</span>
@@ -494,8 +494,8 @@ namespace BaseWeb.Services
 dto.Fid, dto.ClsBox, dto.InputAttr,
 GetDateHtml("", date, "", dto.Required, dto.Edit, dto.InputTip),
 GetSelectHtml("", hour, "", _Date.GetHourList(), false, dto.Edit, false, clsBox: "xi-dt-hour", fnOnChange: dto.FnOnChange, eventArgs: dto.EventArgs),
-GetSelectHtml("", min, "", _Date.GetMinuteList(dto.MinuteStep), false, dto.Edit, false, clsBox: "xi-dt-min", fnOnChange: dto.FnOnChange, eventArgs: dto.EventArgs)
-);
+GetSelectHtml("", min, "", _Date.GetMinuteList(dto.MinuteStep), false, dto.Edit, false, clsBox: "xi-dt-min", fnOnChange: dto.FnOnChange, eventArgs: dto.EventArgs),
+InputTypeEstr.DateTime);
 
             if (_Str.NotEmpty(dto.Title))
             {

@@ -51,20 +51,18 @@ namespace BaseWeb.Services
         /// <summary>
         /// 取得延遲建立的異動服務，不與讀取服務自動共用 Db。
         /// </summary>
-        public CrudEditSvc EditSvc()
+        public CrudEditSvc EditSvc(string dbStr = "")
         {
-            //return new CrudEditSvc(Ctrl, GetDto());
-            _editSvc ??= new CrudEditSvc(Ctrl);
+            _editSvc ??= new CrudEditSvc(Ctrl, dbStr);
             return _editSvc;
         }
 
         /// <summary>
         /// 取得延遲建立的讀取服務，建立時套用 HasDraft。
         /// </summary>
-        public CrudGetSvc GetSvc()
+        public CrudGetSvc GetSvc(string dbStr = "")
         {
-            //return new CrudGetSvc(Ctrl, GetDto(), HasDraft);
-            _getSvc ??= new CrudGetSvc(Ctrl, HasDraft);
+            _getSvc ??= new CrudGetSvc(Ctrl, HasDraft, dbStr);
             return _getSvc;
         }
 
@@ -83,9 +81,8 @@ namespace BaseWeb.Services
         /// <param name="key">用來定位資料的鍵值</param>
         public virtual async Task<JObject?> GetUpdJsonA(string key)
         {
-            //Fun = fun;
-            //var fun = CrudEnum.Update;
-            return await GetSvc().GetUpdJsonA(key, GetDto());
+            var dto = GetDto();
+            return await GetSvc(dto.DbStr).GetUpdJsonA(key, dto);
         }
 
         /// <summary>
@@ -94,9 +91,8 @@ namespace BaseWeb.Services
         /// <param name="key">用來定位資料的鍵值</param>
         public virtual async Task<JObject?> GetViewJsonA(string key)
         {
-            //Fun = fun;
-            //var fun = CrudEnum.View;
-            return await GetSvc().GetViewJsonA(key, GetDto());
+            var dto = GetDto();
+            return await GetSvc(dto.DbStr).GetViewJsonA(key, dto);
         }
 
         /// <summary>
@@ -105,7 +101,8 @@ namespace BaseWeb.Services
         /// <param name="key">用來定位資料的鍵值</param>
         public virtual async Task<JObject?> GetSignJsonA(string key)
         {
-            return await GetSvc().GetSignJsonA(key, GetDto());
+            var dto = GetDto();
+            return await GetSvc(dto.DbStr).GetSignJsonA(key, dto);
         }
 
         /// <summary>
@@ -124,7 +121,8 @@ namespace BaseWeb.Services
         /// <param name="fun">要處理的 CRUD 操作類型</param>
         public virtual async Task<JObject?> GetJsonByFunA(string key, CrudEnum fun)
         {
-            return await GetSvc().GetJsonByFunA(fun, key, GetDto());
+            var dto = GetDto();
+            return await GetSvc(dto.DbStr).GetJsonByFunA(fun, key, dto);
         }
 
         /// <summary>
@@ -133,7 +131,8 @@ namespace BaseWeb.Services
         /// <param name="json">要讀取或修改的 JSON 資料</param>
         public virtual async Task<ResultDto> CreateA(JObject json)
         {
-            return await EditSvc().CreateA(json, GetDto());
+            var dto = GetDto();
+            return await EditSvc(dto.DbStr).CreateA(json, dto);
         }
 
         /// <summary>
@@ -143,7 +142,8 @@ namespace BaseWeb.Services
         /// <param name="json">要讀取或修改的 JSON 資料</param>
         public virtual async Task<ResultDto> UpdateA(string key, JObject json)
         {
-            return await EditSvc().UpdateA(key, json, GetDto());
+            var dto = GetDto();
+            return await EditSvc(dto.DbStr).UpdateA(key, json, dto);
         }
 
         /// <summary>
@@ -162,7 +162,8 @@ namespace BaseWeb.Services
         /// <param name="key">用來定位資料的鍵值</param>
         public virtual async Task<ResultDto> DeleteA(string key)
         {
-            return await EditSvc().DeleteA(key, GetDto());
+            var dto = GetDto();
+            return await EditSvc(dto.DbStr).DeleteA(key, dto);
         }
 
     }//class

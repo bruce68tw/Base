@@ -379,7 +379,7 @@ namespace BaseApi.Services
         {
             var clientKey = GetCookie(_Fun.FidClientKey);
             return (clientKey == "")
-            ? new()
+                ? new()
                 : GetBaseUser(clientKey);
                 //: _Cache.GetModel<BaseUserDto>(UserKeyIp(clientKey), _Fun.FidBaseUser)!;
         }

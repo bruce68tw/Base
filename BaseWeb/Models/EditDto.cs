@@ -11,6 +11,11 @@ namespace BaseWeb.Models
     public class EditDto
     {
         /// <summary>
+        /// 資料庫連線字串, 預設使用 _Fun.Config.Db
+        /// </summary>
+        public string DbStr = "";
+
+        /// <summary>
         /// 允許自動交易，預設 true；目前僅有子表時才啟動自動交易。
         /// </summary>
         public bool AutoTrans = true;

@@ -83,7 +83,7 @@ namespace BaseAI.Services
             // 等待 Gemini 確認 setup，完成前不可傳送音訊或文字。
             var resp = await LlmToWebDataA(256 * 1024, ct);
             if (resp is null)
-                throw new InvalidOperationException("Gemini Live 在 setup 後關閉連線。");
+                throw new InvalidOperationException($"Gemini Live 在 setup 後關閉連線。代碼：{_llmSocketSvc.CloseStatus} ({(int?)_llmSocketSvc.CloseStatus})；原因：{_llmSocketSvc.CloseStatusDescription ?? "未提供"}");
 
             var json = JObject.Parse(resp);
             if (json["error"] != null)
