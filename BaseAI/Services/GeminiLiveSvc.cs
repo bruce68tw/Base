@@ -25,7 +25,9 @@ namespace BaseAI.Services
         /// <param name="ct">取消連線和工作階段初始化的權杖。</param>
         public override async Task ConnectLlmA(LiveLlmOptDto optDto, CancellationToken ct = default)
         {
-            _Log.Debug("GeminiLiveSvc ConnectLlmA");
+            var isGemini4 = optDto.Model.Equals("gemini-4-live", StringComparison.OrdinalIgnoreCase)
+                || optDto.Model.Equals("models/gemini-4-live", StringComparison.OrdinalIgnoreCase);
+            _Log.Debug($"GeminiLiveSvc ConnectLlmA model={optDto.Model}, blockingTools={isGemini4}");
 
             if (string.IsNullOrWhiteSpace(optDto.EndPoint))
                 throw new ArgumentException("Gemini Live endpoint is required.", nameof(optDto));
@@ -58,19 +60,18 @@ namespace BaseAI.Services
                     outputAudioTranscription = new { },
                     realtimeInputConfig = new
                     {
-                        automaticActivityDetection = new { disabled = true }
+                        automaticActivityDetection = new { disabled = true },
+                        // Push-to-talk 必須中斷正在產生的回答，且只納入本次手動 activity 的輸入。
+                        activityHandling = "START_OF_ACTIVITY_INTERRUPTS",
+                        turnCoverage = "TURN_INCLUDES_ONLY_ACTIVITY"
                     },
-                    // 每個工具各自包成一組 functionDeclarations。
+                    // 現有 bridge 同步等待工具結果；Gemini 4 預設 NON_BLOCKING，需明確沿用同步契約。
+                    // 未指定 thinkingLevel 時為 MINIMAL，支援 BLOCKING；其他模型不新增此欄位。
                     tools = optDto.Tools.Select(tool => new
                     {
                         functionDeclarations = new[]
                         {
-                            new
-                            {
-                                name = tool.Name,
-                                description = tool.Description,
-                                parameters = tool.Parameters
-                            }
+                            CreateToolDeclaration(tool.Name, tool.Description, tool.Parameters, isGemini4)
                         }
                     }).ToArray(),
                     systemInstruction = new
@@ -97,6 +98,20 @@ namespace BaseAI.Services
                 await WebToLlmHistoryA(optDto.Histories.ToList(), ct);
         }
 
+        private static Dictionary<string, object> CreateToolDeclaration(
+            string name, string description, object parameters, bool isGemini4)
+        {
+            var declaration = new Dictionary<string, object>
+            {
+                ["name"] = name,
+                ["description"] = description,
+                ["parameters"] = parameters
+            };
+            if (isGemini4)
+                declaration["behavior"] = "BLOCKING";
+            return declaration;
+        }
+
         /// <summary>
         /// 傳送 16 kHz PCM 音訊資料。音訊內容會先以 Base64 放入 realtimeInput.audio。
         /// </summary>
@@ -106,6 +121,7 @@ namespace BaseAI.Services
         {
             if (!_audioActivityStarted)
             {
+                _Log.Debug("GeminiLiveSvc audio activityStart: sending first PCM chunk.");
                 await WebToLlmDataA(new
                 {
                     realtimeInput = new { activityStart = new { } }
@@ -132,7 +148,11 @@ namespace BaseAI.Services
         {
             _Log.Debug("GeminiLiveSvc WebToLlmAudioEndA");
 
-            if (!_audioActivityStarted) return;
+            if (!_audioActivityStarted)
+            {
+                _Log.Debug("GeminiLiveSvc audio activityEnd skipped: no PCM received.");
+                return;
+            }
 
             await WebToLlmDataA(new
             {
