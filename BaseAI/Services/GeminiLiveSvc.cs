@@ -16,7 +16,10 @@ namespace BaseAI.Services
     public sealed class GeminiLiveSvc(string llmUrl, AbLlmSvc llmSvc)
         : AbLiveLlmSvc(llmUrl, llmSvc)
     {
-        private bool _audioActivityStarted;
+        private bool _audioSentInTurn;
+        // 診斷用：只累計本回合 PCM 長度與峰值音量，不保留或輸出音訊內容。
+        private long _audioBytesInTurn;
+        private int _audioPeakInTurn;
 
         /// <summary>
         /// 建立 Gemini Live WebSocket，送出模型設定、系統提示詞與工具宣告，並等待 setupComplete。
@@ -34,10 +37,22 @@ namespace BaseAI.Services
             //if (string.IsNullOrWhiteSpace(_apiKey))
             //    throw new InvalidOperationException("Gemini API key is not configured.");
 
-            _audioActivityStarted = false;
+            _audioSentInTurn = false;
+            _audioBytesInTurn = 0;
+            _audioPeakInTurn = 0;
 
             // WebSocketSvc 負責建立及替換 provider 的上游 ClientWebSocket。
             await _llmSocketSvc.ConnectRemoteA(new Uri(_liveLlmUrl), ct: ct);
+
+            // 按住說話仍由前端決定何時開始、結束收音，但保留 Gemini 的自動語音偵測。
+            // 實測關閉自動偵測（activityStart/activityEnd）時，真實麥克風的正常音量語音
+            // 不會產生 inputTranscription；只有合成／假麥克風的全音量音訊可用。
+            // 因此放開按鈕時以 audioStreamEnd 結束本次音訊串流。
+            var realtimeInputConfig = new
+            {
+                activityHandling = "START_OF_ACTIVITY_INTERRUPTS",
+                turnCoverage = "TURN_INCLUDES_ONLY_ACTIVITY"
+            };
 
             // setup 必須是連線建立後送出的第一個 Gemini Live 訊息。
             await WebToLlmDataA(new
@@ -58,13 +73,7 @@ namespace BaseAI.Services
                     },
                     inputAudioTranscription = new { },
                     outputAudioTranscription = new { },
-                    realtimeInputConfig = new
-                    {
-                        automaticActivityDetection = new { disabled = true },
-                        // Push-to-talk 必須中斷正在產生的回答，且只納入本次手動 activity 的輸入。
-                        activityHandling = "START_OF_ACTIVITY_INTERRUPTS",
-                        turnCoverage = "TURN_INCLUDES_ONLY_ACTIVITY"
-                    },
+                    realtimeInputConfig = realtimeInputConfig,
                     // 現有 bridge 同步等待工具結果；Gemini 4 預設 NON_BLOCKING，需明確沿用同步契約。
                     // 未指定 thinkingLevel 時為 MINIMAL，支援 BLOCKING；其他模型不新增此欄位。
                     tools = optDto.Tools.Select(tool => new
@@ -113,21 +122,31 @@ namespace BaseAI.Services
         }
 
         /// <summary>
+        /// 取 16-bit 小端 PCM 的峰值振幅；僅用於診斷音量，不保留音訊內容。
+        /// </summary>
+        private static int GetPcmPeak(ReadOnlySpan<byte> pcm)
+        {
+            var peak = 0;
+            for (var i = 0; i + 1 < pcm.Length; i += 2)
+            {
+                var sample = (short)(pcm[i] | (pcm[i + 1] << 8));
+                var abs = sample == short.MinValue ? short.MaxValue : Math.Abs((int)sample);
+                if (abs > peak) peak = abs;
+            }
+            return peak;
+        }
+
+        /// <summary>
         /// 傳送 16 kHz PCM 音訊資料。音訊內容會先以 Base64 放入 realtimeInput.audio。
         /// </summary>
         /// <param name="audioMem">要傳送的 16 kHz PCM 音訊片段。</param>
         /// <param name="ct">取消音訊傳送的權杖。</param>
         public override async Task WebToLlmAudioA(ReadOnlyMemory<byte> audioMem, CancellationToken ct = default)
         {
-            if (!_audioActivityStarted)
-            {
-                _Log.Debug("GeminiLiveSvc audio activityStart: sending first PCM chunk.");
-                await WebToLlmDataA(new
-                {
-                    realtimeInput = new { activityStart = new { } }
-                }, ct);
-                _audioActivityStarted = true;
-            }
+            // 先算峰值再等待傳送；只保留音量統計，不保留內容。
+            var peak = GetPcmPeak(audioMem.Span);
+            if (peak > _audioPeakInTurn) _audioPeakInTurn = peak;
+            _audioBytesInTurn += audioMem.Length;
 
             await WebToLlmDataA(new
             {
@@ -140,6 +159,7 @@ namespace BaseAI.Services
                     }
                 }
             }, ct);
+            _audioSentInTurn = true;
         }
 
         /// <summary>通知 Gemini Live 目前的音訊回合已結束。</summary>
@@ -148,17 +168,22 @@ namespace BaseAI.Services
         {
             _Log.Debug("GeminiLiveSvc WebToLlmAudioEndA");
 
-            if (!_audioActivityStarted)
+            if (!_audioSentInTurn)
             {
-                _Log.Debug("GeminiLiveSvc audio activityEnd skipped: no PCM received.");
+                _Log.Debug("GeminiLiveSvc audio end skipped: no PCM received.");
                 return;
             }
 
             await WebToLlmDataA(new
             {
-                realtimeInput = new { activityEnd = new { } }
+                realtimeInput = new { audioStreamEnd = true }
             }, ct);
-            _audioActivityStarted = false;
+            _Log.Debug("GeminiLiveSvc audioStreamEnd sent.");
+            _Log.Debug($"GeminiLiveSvc audio turn: bytes={_audioBytesInTurn}, " +
+                $"seconds={_audioBytesInTurn / 32000.0:0.00}, peak={_audioPeakInTurn / 32768.0:0.0000}");
+            _audioBytesInTurn = 0;
+            _audioPeakInTurn = 0;
+            _audioSentInTurn = false;
         }
 
         /// <summary>以已完成的使用者回合傳送文字訊息。</summary>
@@ -320,10 +345,13 @@ namespace BaseAI.Services
                         var audioData = inlineData?["data"]?.ToString();
                         if (!string.IsNullOrWhiteSpace(audioData))
                         {
+                            var audioBytes = Convert.FromBase64String(audioData);
+                            // 單一 PCM 樣本是 provider 佔位封包，不算助理正在回答。
+                            if (audioBytes.Length <= 2) continue;
                             yield return new LlmRespDto
                             {
                                 Type = LlmRespTypeEnum.Audio,
-                                Audio = Convert.FromBase64String(audioData),
+                                Audio = audioBytes,
                                 MimeType = inlineData?["mimeType"]?.ToString()
                                     ?? "audio/pcm;rate=24000"
                             };
