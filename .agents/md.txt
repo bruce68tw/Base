@@ -1,0 +1,24 @@
+ 磁碟區 C 中的磁碟是 OS
+ 磁碟區序號:  B4E7-F2D8
+
+ C:\_project\Base\.agents 的目錄
+
+2026/11/27  下午 06:10             4,342 coding-rules-back.md
+2026/11/27  下午 06:10             1,760 coding-rules-front.md
+2026/11/27  下午 06:10             4,663 coding-rules.md
+2026/12/10  下午 01:27             1,506 gen-crud-file-rules.md
+2026/12/10  下午 01:28               372 get-field-sname.md
+2026/11/27  下午 06:10               112 get-source-items.md
+2026/12/10  下午 01:28             1,151 how-ask-question.md
+2026/12/10  下午 01:27             1,870 how-ref-file.md
+2026/12/11  下午 03:28             2,603 project-adm.md
+2026/12/11  下午 03:28               624 project-api.md
+2026/12/11  下午 03:28               718 project-cmd.md
+2026/12/11  下午 03:28               606 project-flutter.md
+2026/12/11  下午 03:28               615 project-rpa.md
+2026/12/11  下午 03:28             2,351 project-types.md
+2026/12/11  下午 03:28               653 project-user.md
+2026/11/27  下午 06:52             4,648 projects-intro.md
+2026/11/30  上午 12:31             1,346 skill-rules.md
+              17 個檔案          29,940 位元組
+               0 個目錄  106,120,843,264 位元組可用

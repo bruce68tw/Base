@@ -10,7 +10,7 @@ description: 維護 Base 程式知識庫，先整理子專案五類 Markdown 索
 
 ## 準備
 
-- 先讀取 `../../skill-rules.md`，依其中的規則撰寫 skill 與參考文件。
+- 先讀取 `../../rule-write-skill.md`，依其中的規則撰寫 skill 與參考文件。
 - 先查看 `git status --short`，保留既有修改。
 - 讀取根目錄及目標子專案的 `AGENTS.md`（如有）。
 - 以各獨立 `.csproj` 子專案為單位，閱讀專案設定與原始碼，辨識現行功能。

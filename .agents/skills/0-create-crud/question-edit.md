@@ -2,6 +2,9 @@
 
 ### 編輯1. 需要以下那些編輯相關功能(可多選)? 新增、修改、檢視、刪除、草稿、Copy、Word、Pdf
 
+- **問題處理規則**
+  1. 未指定時先建議「新增、修改、檢視」為預設，請使用者增減。
+
 - **程式實作規則**　
   1. 如果有"新增"，則 View/Read tableRead 上面要放置 XgCreate，參考 DbAdm/Project。
   2. 其餘按鈕如果存在，必須在 Typescript _me.init() columns[] 建立一筆 data = '_Fun'，並在 columnDefs[] 設定 return _me.crudR.dtCrudFun() 並傳入正確參數。
@@ -10,6 +13,7 @@
 
 - **問題處理規則**
   1. 從資料表名稱自動推斷中文名，顯示在下一題。
+  2. 未指定時視為「無」，只有主表。
 
 - **程式實作規則**　
   1. 實作資料主表時，讀取 `table-main.md`。

@@ -4,11 +4,11 @@
 
 ## 函數命名（使用者已確認）
 
-前端函數使用 lowerCamelCase。變數與 MVC 功能檔案對應請讀取 `coding-rules.md` 的「命名規則」。
+前端函數使用 lowerCamelCase。變數與 MVC 功能檔案對應請讀取 `rule-coding.md` 的「命名規則」。
 
 ## MVC／Razor 前端分工（使用者已確認）
 
-Razor View 負責頁面呈現，前端互動邏輯放在對應的 TypeScript 檔，避免在 View 內堆放 JavaScript。對應檔案請讀取 `coding-rules.md` 的「MVC 資料表功能對應」；此原則不禁止必要的初始化程式，也不延伸至 Flutter。
+Razor View 負責頁面呈現，前端互動邏輯放在對應的 TypeScript 檔，避免在 View 內堆放 JavaScript。對應檔案請讀取 `rule-coding.md` 的「MVC 資料表功能對應」；此原則不禁止必要的初始化程式，也不延伸至 Flutter。
 
 ## 非同步流程
 

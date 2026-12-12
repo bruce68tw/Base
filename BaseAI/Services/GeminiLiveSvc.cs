@@ -1,4 +1,4 @@
-﻿using Base.Services;
+using Base.Services;
 using BaseAI.Enums;
 using BaseAI.Interfaces;
 using BaseAI.Models;
@@ -50,8 +50,18 @@ namespace BaseAI.Services
             // 因此放開按鈕時以 audioStreamEnd 結束本次音訊串流。
             var realtimeInputConfig = new
             {
+                // 真實麥克風音量與底噪差異大，預設偵測門檻會把較輕的短句當成背景雜訊，
+                // 結果音訊送了卻完全沒有 inputTranscription。這裡明確提高起始敏感度並放寬結束判定。
+                automaticActivityDetection = new
+                {
+                    startOfSpeechSensitivity = "START_SENSITIVITY_HIGH",
+                    endOfSpeechSensitivity = "END_SENSITIVITY_LOW",
+                    prefixPaddingMs = 300,
+                    silenceDurationMs = 800
+                },
                 activityHandling = "START_OF_ACTIVITY_INTERRUPTS",
-                turnCoverage = "TURN_INCLUDES_ONLY_ACTIVITY"
+                // 按住說話時整段音訊都應算進輸入，不能因為 VAD 沒判定成語音就被丟掉。
+                turnCoverage = "TURN_INCLUDES_ALL_INPUT"
             };
 
             // setup 必須是連線建立後送出的第一個 Gemini Live 訊息。

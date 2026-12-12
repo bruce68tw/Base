@@ -13,7 +13,7 @@ description: 在指定 MVC 專案產生 XpUser、XpRole、XpProg 三組 CRUD；�
 ## 專案與參考來源
 
 - 從 Codex 專案清單定位目標專案、DemoAdm 與 DbAdm，使用各專案第一個來源資料夾，不寫死本機路徑。
-- 先讀取目標專案的 `AGENTS.md`，再讀取 `../../coding-rules.md`，依任務載入對應規則。
+- 先讀取目標專案的 `AGENTS.md`，再讀取 `../../rule-coding.md`，依任務載入對應規則。
 - 先讀取 `../../how-ref-file.md`，依其中規則解析參考檔案簡寫；找不到來源時先查實際目錄，仍無法定位才補問。
 
 ## 提問順序
@@ -55,4 +55,4 @@ description: 在指定 MVC 專案產生 XpUser、XpRole、XpProg 三組 CRUD；�
 
 ## 寫入與驗證
 
-- 寫入前讀取 `../../gen-crud-file-rules.md`，依其中規則備份、寫入與驗證檔案。
+- 寫入前讀取 `../../rule-gen-crud-file.md`，依其中規則備份、寫入與驗證檔案。

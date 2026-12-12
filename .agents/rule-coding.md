@@ -4,8 +4,8 @@
 
 ## 依修改範圍讀取
 
-- 前端 TypeScript、瀏覽器請求與 UI：讀取 `coding-rules-front.md`。
-- 後端 C#、Controller 與共用服務：讀取 `coding-rules-back.md`。
+- 前端 TypeScript、瀏覽器請求與 UI：讀取 `rule-coding-front.md`。
+- 後端 C#、Controller 與共用服務：讀取 `rule-coding-back.md`。
 - 同時修改前後端時讀兩份；只修改一側時無須載入另一側。
 - 使用共用 API 時，另按實際相依讀取該模組自己的 skill、模型與來源；各模組的 API 以其契約為準。
 
