@@ -14,7 +14,8 @@ namespace Base.Services
         /// db 為 null 時只建立 Db 並回傳 true，不會立即開連線。
         /// </summary>
         /// <param name="db">可沿用的 Db 參考，為 null 時填入新建的 Db。</param>
-        /// <param name="dbStr">資料庫連線字串</param>
+        /// <param name="dbStr">資料庫連線字串, 空白則使用組態設定</param>
+        /// <return>true 表示建立新連線</return>
         public static bool CheckOpenDb(ref Db? db, string dbStr = "")
         {
             var newDb = (db == null);
@@ -41,9 +42,9 @@ namespace Base.Services
         /// <param name="db">要沿用的資料庫物件</param>
         public static async Task<JObject?> GetRowA(string sql, List<object>? args = null, Db? db = null)
         {
-            var newDb = CheckOpenDb(ref db);
+            //var newDb = CheckOpenDb(ref db);
             var rows = await GetRowsA(sql, args, db);
-            await CheckCloseDbA(db!, newDb);
+            //await CheckCloseDbA(db!, newDb);
             return (rows == null || rows.Count == 0) 
                 ? null : (JObject)rows[0];
         }
@@ -92,9 +93,9 @@ namespace Base.Services
         /// <param name="db">要沿用的資料庫物件</param>
         public static async Task<T?> GetModelA<T>(string sql, List<object>? args = null, Db? db = null)
         {
-            var newDb = CheckOpenDb(ref db);
+            //var newDb = CheckOpenDb(ref db);
             var rows = await GetModelsA<T>(sql, args, db);
-            await CheckCloseDbA(db!, newDb);
+            //await CheckCloseDbA(db!, newDb);
             return (rows == null || rows.Count == 0) 
                 ? default : rows[0];
         }
@@ -122,10 +123,11 @@ namespace Base.Services
         /// <param name="db">要沿用的資料庫物件</param>
         public static async Task<string?> GetStrA(string sql, List<object>? args = null, Db? db = null)
         {
-            var newDb = CheckOpenDb(ref db);
-            var result = await db!.GetStrA(sql, args);
-            await CheckCloseDbA(db, newDb);
-            return result;
+            //var newDb = CheckOpenDb(ref db);
+            var list = await db!.GetStrsA(sql, args);
+            //await CheckCloseDbA(db, newDb);
+            return (list == null || list.Count == 0)
+                ? default : list[0];
         }
 
         /// <summary>
@@ -137,9 +139,9 @@ namespace Base.Services
         public static async Task<List<string>?> GetStrsA(string sql, List<object>? args = null, Db? db = null)
         {
             var newDb = CheckOpenDb(ref db);
-            var result = await db!.GetStrsA(sql, args);
+            var list = await db!.GetStrsA(sql, args);
             await CheckCloseDbA(db, newDb);
-            return result;
+            return list;
         }
         #endregion
 
@@ -152,10 +154,11 @@ namespace Base.Services
         /// <param name="db">要沿用的資料庫物件</param>
         public static async Task<int?> GetIntA(string sql, List<object>? args = null, Db? db = null)
         {
-            var newDb = CheckOpenDb(ref db);
-            var result = await db!.GetIntA(sql, args);
-            await CheckCloseDbA(db, newDb);
-            return result;
+            //var newDb = CheckOpenDb(ref db);
+            var list = await db!.GetIntsA(sql, args);
+            //await CheckCloseDbA(db, newDb);
+            return (list == null || list.Count == 0)
+                ? default : list[0];
         }
 
         /// <summary>
@@ -171,114 +174,6 @@ namespace Base.Services
             await CheckCloseDbA(db, newDb);
             return result;
         }
-        #endregion
-
-        #region get List<IdStrDto>
-        /*
-        /// <summary>
-        /// table to xpCode
-        /// </summary>
-        /// <param name="table"></param>
-        /// <param name="db"></param>
-        /// <param name="order">ex: Name [desc]</param>
-        /// <returns></returns>
-        public static async Task<List<IdStrDto>?> TableToCodesA(string table, Db? db = null, string? order = null)
-        {
-            order ??= "Id";
-            var sql = $@"
-select Id, Name as Str
-from dbo.[{table}]
-order by {order}";
-            return await SqlToCodesA(sql, null, db);
-        }
-
-        //加上排序欄位
-        public static async Task<List<IdStrDto>?> TableToCodes2A(string table, string sort, Db? db = null)
-        {
-            var sql = @$"
-select Id, Name as Str
-from dbo.[{table}]
-order by {sort}";
-            return await SqlToCodesA(sql, null, db);
-        }
-
-        public static async Task<List<IdStrExtDto>?> TableToCodeExtsA(string table, string extFid, Db? db = null)
-        {
-            var sql = @$"
-select Id, Name as Str, {extFid} as Ext
-from dbo.[{table}]
-order by Id";
-            return await SqlToCodeExtsA(sql, null, db);
-        }
-
-        //加上排序欄位
-        public static async Task<List<IdStrExtDto>?> TableToCodeExts2A(string table, string extFid, string sort, Db? db = null)
-        {
-            var sql = @$"
-select Id, Name as Str, {extFid} as Ext
-from dbo.[{table}]
-order by {sort}";
-            return await SqlToCodeExtsA(sql, null, db);
-        }
-
-        public static async Task<List<IdStrExt2Dto>?> TableToCodeExt2sA(string table, string extFid, string ext2Fid, Db? db = null)
-        {
-            var sql = @$"
-select Id, Name as Str, {extFid} as Ext, {ext2Fid} as Ext2
-from dbo.[{table}]
-order by Id";
-            return await SqlToCodeExt2sA(sql, null, db);
-        }
-
-        //get code table rows
-        public static async Task<List<IdStrDto>?> TypeToCodesA(string type, Db? db = null, string locale = "")
-        {
-            var name = string.IsNullOrEmpty(locale) ? "Name" : "Name_" + locale;
-            var sql = $@"
-select 
-    Value as Id, {name} as Str
-from dbo.XpCode
-where Type='{type}'
-order by Sort";
-            return await SqlToCodesA(sql, null, db);
-        }
-
-        //get code table rows
-        public static async Task<List<IdStrExtDto>?> TypesToCodesA(string[] types, Db? db = null, string locale = "")
-        {
-            var name = string.IsNullOrEmpty(locale) ? "Name" : "Name_" + locale;
-            var sql = $@"
-select 
-    Value as Id, {name} as Str, Type as Ext
-from dbo.XpCode
-where Type in ({_Array.ToStr(types, true)})
-order by Type, Sort";
-            return await SqlToCodeExtsA(sql, null, db);
-        }
-
-        //get codes from sql 
-        public static async Task<List<IdStrDto>?> SqlToCodesA(string sql, List<object>? args = null, Db? db = null)
-        {
-            var newDb = CheckOpenDb(ref db);
-            var rows = await db!.GetModelsA<IdStrDto>(sql, args);
-            await CheckCloseDbA(db, newDb);
-            return rows;
-        }
-        public static async Task<List<IdStrExtDto>?> SqlToCodeExtsA(string sql, List<object>? args = null, Db? db = null)
-        {
-            var newDb = CheckOpenDb(ref db);
-            var rows = await db!.GetModelsA<IdStrExtDto>(sql, args);
-            await CheckCloseDbA(db, newDb);
-            return rows;
-        }
-        public static async Task<List<IdStrExt2Dto>?> SqlToCodeExt2sA(string sql, List<object>? args = null, Db? db = null)
-        {
-            var newDb = CheckOpenDb(ref db);
-            var rows = await db!.GetModelsA<IdStrExt2Dto>(sql, args);
-            await CheckCloseDbA(db, newDb);
-            return rows;
-        }
-        */
         #endregion
 
         //return affected rows, -1 means error

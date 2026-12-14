@@ -741,110 +741,124 @@ namespace BaseWeb.Services
             string error;
             var trans = IsTrans(editDto);
             List<ErrorRowDto>? validErrors = null;
-            if (inputJson == null)
+            var tranStarted = false;
+            var committed = false;
+            try
             {
+                if (inputJson == null)
+                {
+                    log = true;
+                    error = "input json is null";
+                    goto lab_error;
+                }
+
+                //check main row
+                //SetFidNo(_edit);
+                error = ValidJsonLoop(0, editDto, inputJson);
+                if (_Str.NotEmpty(error))
+                {
+                    log = true;
+                    goto lab_error;
+                }
+
+                //validateion
+                if (editDto.FnValidateA != null)
+                {
+                    validErrors = await editDto.FnValidateA(_isNewMain, inputJson);
+                    if (_List.NotEmpty(validErrors))
+                        goto lab_error;
+                }
+
+                //set new key if need
+                //addFunName = false;
+                error = (editDto.FnSetNewKeyJsonA == null)
+                    ? await SetNewKeyJsonA(inputJson, editDto)
+                    : await editDto.FnSetNewKeyJsonA(_isNewMain, this, inputJson, editDto);
+                if (_Str.NotEmpty(error)) goto lab_error;
+
+                //call FnWhenSaveA if need
+                if (editDto.FnWhenSaveA != null)
+                {
+                    try
+                    {
+                        error = await editDto.FnWhenSaveA(_isNewMain, this, inputJson, _newKeyJson);
+                        if (_Str.NotEmpty(error)) goto lab_error;
+                    }
+                    catch (Exception ex)
+                    {
+                        error = "Your FnWhenSaveA error: " + ex.Message;
+                        goto lab_error;
+                    }
+                }
+
+                //transaction if need
+                db = GetDb();
+                if (trans)
+                {
+                    if (!await db.BeginTranA()) return _Model.GetError();
+                    tranStarted = true;
+                }
+
+                //set current time(_now)
+                SetNow();
+
+                //save db recursive
+                if (!await SaveJsonLoopA("0", inputJson, editDto, db))
+                    goto lab_error;
+
+                //call AfterSave() if need
                 log = true;
-                error = "input json is null";
-                goto lab_error;
-            }
-
-            //check main row
-            //SetFidNo(_edit);
-            error = ValidJsonLoop(0, editDto, inputJson);
-            if (_Str.NotEmpty(error))
-            {
-                log = true;
-                goto lab_error;
-            }
-
-            //validateion
-            if (editDto.FnValidateA != null)
-            {
-                validErrors = await editDto.FnValidateA(_isNewMain, inputJson);
-                if (_List.NotEmpty(validErrors))
-                    goto lab_error;
-            }
-
-            //set new key if need
-            //addFunName = false;
-            error = (editDto.FnSetNewKeyJsonA == null)
-                ? await SetNewKeyJsonA(inputJson, editDto)
-                : await editDto.FnSetNewKeyJsonA(_isNewMain, this, inputJson, editDto);
-            if (_Str.NotEmpty(error)) goto lab_error;
-
-            //call FnWhenSaveA if need
-            if (editDto.FnWhenSaveA != null)
-            {
-                try
+                if (editDto.FnAfterSaveA != null)
                 {
-                    error = await editDto.FnWhenSaveA(_isNewMain, this, inputJson, _newKeyJson);
-                    if (_Str.NotEmpty(error)) goto lab_error;
+                    try
+                    {
+                        error = await editDto.FnAfterSaveA(_isNewMain, this, db, _newKeyJson);
+                        if (_Str.NotEmpty(error)) goto lab_error;
+                    }
+                    catch (Exception ex)
+                    {
+                        error = "Your FnAfterSaveA error: " + ex.Message;
+                        goto lab_error;
+                    }
                 }
-                catch (Exception ex)
+
+                //case of ok
+                if (tranStarted)
                 {
-                    error = "Your FnWhenSaveA error: " + ex.Message;
-                    goto lab_error;
+                    await db.CommitA();
+                    committed = true;
                 }
+
+                return new ResultDto() { Value = _saveRows.ToString() };
+
+            lab_error:
+                if (log)
+                    await _Log.ErrorRootA("CrudEditSvc.cs SaveJsonA() failed: " + error);
+                //here!!
+                return _List.NotEmpty(validErrors) ? _Model.GetValidError(validErrors!) :
+                    _isUniqueKeyError ? _Model.GetBrError(_Fun.FidUniqueError) :
+                    _Model.GetError();
             }
-
-            //transaction if need
-            db = GetDb();
-            if (trans) await db.BeginTranA();
-
-            //set current time(_now)
-            SetNow();
-
-            //save db recursive
-            if (!await SaveJsonLoopA("0", null, inputJson, editDto, db)) 
-                goto lab_error;
-
-            //call AfterSave() if need
-            log = true;
-            if (editDto.FnAfterSaveA != null)
+            catch (Exception)
             {
-                try
-                {
-                    error = await editDto.FnAfterSaveA(_isNewMain, this, db, _newKeyJson);
-                    if (_Str.NotEmpty(error)) goto lab_error;
-                }
-                catch (Exception ex)
-                {
-                    error = "Your FnAfterSaveA error: " + ex.Message;
-                    goto lab_error;
-                }
+                _Log.Error("CrudEditSvc.SaveJsonA failed.");
+                return _Model.GetError();
             }
-
-            //case of ok
-            if (trans) await db.CommitA();
-            await CheckCloseDbA(db);
-
-            return new ResultDto() { Value = _saveRows.ToString() };
-
-        lab_error:
-            if (db != null)
+            finally
             {
-                if (trans) await db.RollbackA();
-				await CheckCloseDbA(db);
-			}
-
-            if (log) 
-                await _Log.ErrorRootA("CrudEditSvc.cs SaveJsonA() failed: " + error);
-            //here!!
-            return _List.NotEmpty(validErrors) ? _Model.GetValidError(validErrors!) :
-                _isUniqueKeyError ? _Model.GetBrError(_Fun.FidUniqueError) :
-                _Model.GetError();
+                await FinishSaveA(db, tranStarted && !committed);
+            }
         }
 
 		/// <summary>
 		/// validate and save(recursive)
 		/// </summary>
 		/// <param name="levelStr">level concat string, ex:0,00,012</param>
-		/// <param name="upDeletes">null for level0</param>
 		/// <param name="inputJson">JObject for level0, JArray for level1/2</param>
 		/// <param name="editDto"></param>
 		/// <param name="db"></param>
 		/// <returns></returns>
-		private async Task<bool> SaveJsonLoopA(string levelStr, List<string>? upDeletes, 
+		private async Task<bool> SaveJsonLoopA(string levelStr,
             JObject inputJson, EditDto editDto, Db db)
         {
             var levelLen = levelStr.Length;
@@ -853,19 +867,14 @@ namespace BaseWeb.Services
             #region delete first & get deleted list for child(if need)
             List<string>? deletes = (inputJson[_Fun.FidDeletes] == null)
                 ? null : _Str.ToList(inputJson[_Fun.FidDeletes]!.ToString());
-            if (upDeletes != null)
-                deletes = _List.Concat(deletes!, (await GetKeysByUpKeysA(editDto, upDeletes!, db))!);
 
             if (deletes != null)
             {
                 //deleted key, no special char !!
                 if (isLevel0 && !_List.CheckKey(deletes)) return false;
 
-                //if no Fkey, use deleted key for child's upKey
-                //if (!hasFkey)
-                    //deletes = _List.Concat(deletes, await GetKeysByUpKeysAsync(edit, upDeletes, db));
-
-                if (!await DeleteRowsByKeysA(editDto, deletes, db)) return false;
+                //刪除依 DTO 遞迴，無須前端附子表 JSON；先子孫、後本表。
+                if (!await DeleteTreeByKeysA(editDto, deletes, db)) return false;
             }
             #endregion
 
@@ -906,7 +915,7 @@ namespace BaseWeb.Services
                 if (childJson == null) continue;
 
                 //recursive call
-                if (!await SaveJsonLoopA(levelStr + i, deletes, childJson, editDto.Childs![i], db))
+                if (!await SaveJsonLoopA(levelStr + i, childJson, editDto.Childs![i], db))
                     return false;
             }//for childs
             #endregion
@@ -1155,32 +1164,74 @@ namespace BaseWeb.Services
         /// <param name="editDto">主從表、主鍵及欄位的 CRUD 維護設定</param>
         public async Task<ResultDto> DeleteByKeysA(List<string> keys, EditDto editDto)
         {
-            //check input
             if (!_List.CheckKey(keys)) return _Model.GetError();
 
-            //transaction or not
-            var trans = IsTrans(editDto);
             var db = GetDb();
-            if (trans) await db.BeginTranA();
+            var tranStarted = false;
+            var committed = false;
+            try
+            {
+                if (IsTrans(editDto))
+                {
+                    if (!await db.BeginTranA()) return _Model.GetError();
+                    tranStarted = true;
+                }
+                SetNow();
+                if (!await DeleteTreeByKeysA(editDto, keys, db)) return _Model.GetError();
+                if (tranStarted)
+                {
+                    await db.CommitA();
+                    committed = true;
+                }
+                return new ResultDto();
+            }
+            catch (Exception)
+            {
+                _Log.Error("CrudEditSvc.DeleteByKeysA failed.");
+                return _Model.GetError();
+            }
+            finally
+            {
+                await FinishSaveA(db, tranStarted && !committed);
+            }
+        }
 
-            //set current time(_now)
-            SetNow();
+        //交易由入口擁有；自動交易停用或外部 Db 的既有契約保持不變。
+        private async Task FinishSaveA(Db? db, bool rollback)
+        {
+            if (db == null) return;
+            try
+            {
+                if (rollback) await db.RollbackA();
+            }
+            catch (Exception)
+            {
+                _Log.Error("CrudEditSvc rollback failed.");
+            }
+            finally
+            {
+                try
+                {
+                    await _Db.CheckCloseDbA(db, !_dbByOut);
+                    if (!_dbByOut) _db = null!;
+                }
+                catch (Exception)
+                {
+                    _Log.Error("CrudEditSvc close failed.");
+                }
+            }
+        }
 
-            var json = new JObject() { [_Fun.FidDeletes] = _List.ToStr(keys) };
-            if (!await SaveJsonLoopA("0", null, json, editDto, db))
-                goto lab_error;
-
-            if (trans) await db.CommitA();
-			await CheckCloseDbA(db);
-
-			return new ResultDto();
-
-        lab_error:
-            if (trans) await db.RollbackA();
-			await CheckCloseDbA(db);
-
-			//TODO
-			return _Model.GetError();
+        private async Task<bool> DeleteTreeByKeysA(EditDto edit, List<string> keys, Db db)
+        {
+            if (keys.Count == 0) return true;
+            foreach (var child in edit.Childs ?? [])
+            {
+                var childKeys = await GetKeysByUpKeysA(child, keys, db);
+                //null 表示 SQL 失敗；沒有資料是空清單，兩者不可混淆。
+                if (childKeys == null || !await DeleteTreeByKeysA(child, childKeys, db)) return false;
+            }
+            return await DeleteRowsByKeysA(edit, keys, db);
         }
 
         /// <summary>
@@ -1214,21 +1265,36 @@ namespace BaseWeb.Services
             //update db
             var sql = string.Format(_Fun.DeleteRowsSql, edit.Table, kid, values[0..^1]);
             var count = await db!.ExecSqlA(sql, _sqlArgs!);
-            //if (count == 0)
-            //    goto lab_error;
+            var failed = count < 0 || db.GetConnection()?.State != System.Data.ConnectionState.Open || _Str.NotEmpty(db.GetError());
             await _Db.CheckCloseDbA(db, newDb);
+            if (failed) return false;
 
-            //case of ok
+            //零筆表示資料已不存在，仍可成功；SQL 錯誤不得累加或提交。
             _saveRows += count;
             return true;
         }
 
         private async Task<List<string>?> GetKeysByUpKeysA(EditDto edit, List<string> upKeys, Db db)
         {
-            if (upKeys.Count == 0) return null;
-
-            var sql = string.Format("select {0} from {1} where {2} in ({3})", edit.PkeyFid, edit.Table, edit.FkeyFid, _List.ToStr(upKeys, true));
-            return await db.GetStrsA(sql);
+            var keys = new List<string>();
+            if (upKeys.Count == 0) return keys;
+            var args = new List<object>();
+            var names = new List<string>();
+            for (var i = 0; i < upKeys.Count; i++)
+            {
+                var name = "UpId" + i;
+                names.Add("@" + name);
+                args.Add(name);
+                args.Add(upKeys[i]);
+            }
+            //一對一未指定 FkeyFid 時，沿用讀取流程以主鍵對應上層鍵值。
+            var fkey = _Str.IsEmpty(edit.FkeyFid) ? edit.PkeyFid : edit.FkeyFid;
+            var sql = $"select {edit.PkeyFid} from {edit.Table} where {fkey} in ({string.Join(",", names)})";
+            using var reader = await db.GetReaderA(sql, args);
+            if (reader == null) return null;
+            while (reader.Read())
+                keys.Add(reader.GetValue(0).ToString()!);
+            return keys;
         }
 
     }//class
