@@ -8,12 +8,12 @@ using System.Runtime.CompilerServices;
 namespace BaseAI.Services
 {
     /// <summary>
-    /// Gemini Live API 的 WebSocket 即時語音服務。
-    /// 負責將應用程式內部的即時 LLM DTO 轉換為 Gemini Live JSON 訊息，並將回應轉回 DTO。
+    /// Gemini Live API 的 WebSocket 即時語音服務基底類別。
+    /// 共用 setup、音訊／文字／歷史／工具收送與事件解析；各模型版本的 setup 差異由子類別覆寫對應 hook。
     /// </summary>
     /// <param name="llmUrl">建構時傳入的 WebSocket 端點，現行實作以此值連線。</param>
     /// <param name="llmSvc">用於缺少可用逐字稿時補做語音辨識的服務。</param>
-    public sealed class GeminiLiveSvc(string llmUrl, AbLlmSvc llmSvc)
+    public abstract class GeminiLiveBaseSvc(string llmUrl, AbLlmSvc llmSvc)
         : AbLiveLlmSvc(llmUrl, llmSvc)
     {
         private bool _audioSentInTurn;
@@ -21,34 +21,24 @@ namespace BaseAI.Services
         private long _audioBytesInTurn;
         private int _audioPeakInTurn;
 
+        /// <summary>實際使用的子類別名稱，用於 Log 分辨目前模型實作。</summary>
+        protected string SvcName => GetType().Name;
+
         /// <summary>
-        /// 建立 Gemini Live WebSocket，送出模型設定、系統提示詞與工具宣告，並等待 setupComplete。
+        /// 是否在工具宣告加上 BLOCKING。Gemini 4 預設非同步（NON_BLOCKING），
+        /// 與現有 bridge 同步等待工具結果的契約不符，由子類別覆寫為 true。
         /// </summary>
-        /// <param name="optDto">todo:待確認 端點來源的預期契約。現行方法從此設定讀取模型及對話設定，檢查 EndPoint 是否空白，但實際使用建構時傳入的端點連線。</param>
-        /// <param name="ct">取消連線和工作階段初始化的權杖。</param>
-        public override async Task ConnectLlmA(LiveLlmOptDto optDto, CancellationToken ct = default)
+        protected virtual bool BlockingTools => false;
+
+        /// <summary>
+        /// 建立 realtimeInputConfig；目前各版本相同，若模型版本有差異由子類別覆寫。
+        /// </summary>
+        protected virtual object CreateRealtimeInputConfig()
         {
-            var isGemini4 = optDto.Model.Equals("gemini-4-live", StringComparison.OrdinalIgnoreCase)
-                || optDto.Model.Equals("models/gemini-4-live", StringComparison.OrdinalIgnoreCase);
-            _Log.Debug($"GeminiLiveSvc ConnectLlmA model={optDto.Model}, blockingTools={isGemini4}");
-
-            if (string.IsNullOrWhiteSpace(optDto.EndPoint))
-                throw new ArgumentException("Gemini Live endpoint is required.", nameof(optDto));
-            //if (string.IsNullOrWhiteSpace(_apiKey))
-            //    throw new InvalidOperationException("Gemini API key is not configured.");
-
-            _audioSentInTurn = false;
-            _audioBytesInTurn = 0;
-            _audioPeakInTurn = 0;
-
-            // WebSocketSvc 負責建立及替換 provider 的上游 ClientWebSocket。
-            await _llmSocketSvc.ConnectRemoteA(new Uri(_liveLlmUrl), ct: ct);
-
-            // 按住說話仍由前端決定何時開始、結束收音，但保留 Gemini 的自動語音偵測。
-            // 實測關閉自動偵測（activityStart/activityEnd）時，真實麥克風的正常音量語音
-            // 不會產生 inputTranscription；只有合成／假麥克風的全音量音訊可用。
-            // 因此放開按鈕時以 audioStreamEnd 結束本次音訊串流。
-            var realtimeInputConfig = new
+            // 保留 Gemini 的自動語音偵測；實測關閉（activityStart/activityEnd）時，
+            // 真實麥克風的正常音量語音不會產生 inputTranscription，只有合成／假麥克風可用。
+            // 因此前端結束收音時以 audioStreamEnd 結束本次音訊串流。
+            return new
             {
                 // 真實麥克風音量與底噪差異大，預設偵測門檻會把較輕的短句當成背景雜訊，
                 // 結果音訊送了卻完全沒有 inputTranscription。這裡明確提高起始敏感度並放寬結束判定。
@@ -60,9 +50,43 @@ namespace BaseAI.Services
                     silenceDurationMs = 800
                 },
                 activityHandling = "START_OF_ACTIVITY_INTERRUPTS",
-                // 按住說話時整段音訊都應算進輸入，不能因為 VAD 沒判定成語音就被丟掉。
+                // 收音期間整段音訊都應算進輸入，不能因為 VAD 沒判定成語音就被丟掉。
                 turnCoverage = "TURN_INCLUDES_ALL_INPUT"
             };
+        }
+
+        /// <summary>建立單一工具宣告；依模型版本決定是否加上 blocking 行為。</summary>
+        /// <param name="tool">應用層提供的工具名稱、描述與參數結構。</param>
+        protected virtual Dictionary<string, object> CreateToolDeclaration(LlmToolDto tool)
+        {
+            var declaration = new Dictionary<string, object>
+            {
+                ["name"] = tool.Name,
+                ["description"] = tool.Description,
+                ["parameters"] = tool.Parameters
+            };
+            // 未指定 thinkingLevel 時為 MINIMAL，支援 BLOCKING；其他模型不新增此欄位。
+            if (BlockingTools)
+                declaration["behavior"] = "BLOCKING";
+            return declaration;
+        }
+
+        /// <summary>
+        /// 建立 Gemini Live WebSocket，送出模型設定、系統提示詞與工具宣告，並等待 setupComplete。
+        /// </summary>
+        /// <param name="optDto">todo:待確認 端點來源的預期契約。現行方法從此設定讀取模型及對話設定，檢查 EndPoint 是否空白，但實際使用建構時傳入的端點連線。</param>
+        /// <param name="ct">取消連線和工作階段初始化的權杖。</param>
+        public override async Task ConnectLlmA(LiveLlmOptDto optDto, CancellationToken ct = default)
+        {
+            _Log.Debug($"{SvcName} ConnectLlmA model={optDto.Model}, blockingTools={BlockingTools}");
+
+            if (string.IsNullOrWhiteSpace(optDto.EndPoint))
+                throw new ArgumentException("Gemini Live endpoint is required.", nameof(optDto));
+
+            ResetAudioStats();
+
+            // WebSocketSvc 負責建立及替換 provider 的上游 ClientWebSocket。
+            await _llmSocketSvc.ConnectRemoteA(new Uri(_liveLlmUrl), ct: ct);
 
             // setup 必須是連線建立後送出的第一個 Gemini Live 訊息。
             await WebToLlmDataA(new
@@ -83,15 +107,10 @@ namespace BaseAI.Services
                     },
                     inputAudioTranscription = new { },
                     outputAudioTranscription = new { },
-                    realtimeInputConfig = realtimeInputConfig,
-                    // 現有 bridge 同步等待工具結果；Gemini 4 預設 NON_BLOCKING，需明確沿用同步契約。
-                    // 未指定 thinkingLevel 時為 MINIMAL，支援 BLOCKING；其他模型不新增此欄位。
+                    realtimeInputConfig = CreateRealtimeInputConfig(),
                     tools = optDto.Tools.Select(tool => new
                     {
-                        functionDeclarations = new[]
-                        {
-                            CreateToolDeclaration(tool.Name, tool.Description, tool.Parameters, isGemini4)
-                        }
+                        functionDeclarations = new[] { CreateToolDeclaration(tool) }
                     }).ToArray(),
                     systemInstruction = new
                     {
@@ -100,7 +119,23 @@ namespace BaseAI.Services
                 }
             }, ct);
 
-            // 等待 Gemini 確認 setup，完成前不可傳送音訊或文字。
+            await WaitSetupCompleteA(ct);
+
+            // 重連後用 clientContent 求回歷史對話，讓模型延續前文。
+            if (optDto.Histories.Count > 0)
+                await WebToLlmHistoryA(optDto.Histories.ToList(), ct);
+        }
+
+        private void ResetAudioStats()
+        {
+            _audioSentInTurn = false;
+            _audioBytesInTurn = 0;
+            _audioPeakInTurn = 0;
+        }
+
+        // 等待 Gemini 確認 setup，完成前不可傳送音訊或文字。
+        private async Task WaitSetupCompleteA(CancellationToken ct)
+        {
             var resp = await LlmToWebDataA(256 * 1024, ct);
             if (resp is null)
                 throw new InvalidOperationException($"Gemini Live 在 setup 後關閉連線。代碼：{_llmSocketSvc.CloseStatus} ({(int?)_llmSocketSvc.CloseStatus})；原因：{_llmSocketSvc.CloseStatusDescription ?? "未提供"}");
@@ -110,25 +145,6 @@ namespace BaseAI.Services
                 throw new InvalidOperationException(json["error"]?["message"]?.ToString() ?? "Gemini Live setup 失敗。");
             if (json["setupComplete"] == null)
                 throw new InvalidOperationException("Gemini Live 未回傳 setupComplete。");
-
-            // 重連後用 clientContent 求回歷史對話，讓模型延續前文。
-            if (optDto.Histories.Count > 0)
-            if (optDto.Histories.Count > 0)
-                await WebToLlmHistoryA(optDto.Histories.ToList(), ct);
-        }
-
-        private static Dictionary<string, object> CreateToolDeclaration(
-            string name, string description, object parameters, bool isGemini4)
-        {
-            var declaration = new Dictionary<string, object>
-            {
-                ["name"] = name,
-                ["description"] = description,
-                ["parameters"] = parameters
-            };
-            if (isGemini4)
-                declaration["behavior"] = "BLOCKING";
-            return declaration;
         }
 
         /// <summary>
@@ -176,11 +192,11 @@ namespace BaseAI.Services
         /// <param name="ct">取消送出音訊回合結束訊息的權杖。</param>
         public override async Task WebToLlmAudioEndA(CancellationToken ct = default)
         {
-            _Log.Debug("GeminiLiveSvc WebToLlmAudioEndA");
+            _Log.Debug($"{SvcName} WebToLlmAudioEndA");
 
             if (!_audioSentInTurn)
             {
-                _Log.Debug("GeminiLiveSvc audio end skipped: no PCM received.");
+                _Log.Debug($"{SvcName} audio end skipped: no PCM received.");
                 return;
             }
 
@@ -188,12 +204,10 @@ namespace BaseAI.Services
             {
                 realtimeInput = new { audioStreamEnd = true }
             }, ct);
-            _Log.Debug("GeminiLiveSvc audioStreamEnd sent.");
-            _Log.Debug($"GeminiLiveSvc audio turn: bytes={_audioBytesInTurn}, " +
+            _Log.Debug($"{SvcName} audioStreamEnd sent.");
+            _Log.Debug($"{SvcName} audio turn: bytes={_audioBytesInTurn}, " +
                 $"seconds={_audioBytesInTurn / 32000.0:0.00}, peak={_audioPeakInTurn / 32768.0:0.0000}");
-            _audioBytesInTurn = 0;
-            _audioPeakInTurn = 0;
-            _audioSentInTurn = false;
+            ResetAudioStats();
         }
 
         /// <summary>以已完成的使用者回合傳送文字訊息。</summary>
@@ -201,7 +215,7 @@ namespace BaseAI.Services
         /// <param name="ct">取消傳送文字的權杖。</param>
         public override async Task WebToLlmTextA(string text, CancellationToken ct = default)
         {
-            _Log.Debug("GeminiLiveSvc WebToLlmTextA: " + text);
+            _Log.Debug($"{SvcName} WebToLlmTextA: " + text);
 
             await WebToLlmDataA(new
             {
@@ -246,7 +260,7 @@ namespace BaseAI.Services
         /// <param name="ct">取消傳送工具結果的權杖。</param>
         public override Task WebToLlmToolRespA(IEnumerable<LlmToolRespDto> respDtos, CancellationToken ct = default)
         {
-            _Log.Debug("GeminiLiveSvc WebToLlmToolRespA");
+            _Log.Debug($"{SvcName} WebToLlmToolRespA");
 
             // id 必須與 toolCall 的 id 相符，Gemini 才能對應結果。
             var functionResponses = respDtos.Select(response => new
@@ -269,15 +283,13 @@ namespace BaseAI.Services
         public override async IAsyncEnumerable<LlmRespDto> OnLlmToWebTurnA(
             [EnumeratorCancellation] CancellationToken ct = default)
         {
-            _Log.Debug("GeminiLiveSvc Start OnLlmToWebTurnA");
+            _Log.Debug($"{SvcName} Start OnLlmToWebTurnA");
 
             while (IsOpen)
             {
                 var respText = await LlmToWebDataA(256 * 1024, ct);
                 if (respText is null)
                     yield break;   // 上游已關閉連線
-
-                //_Log.Info("Gemini Live recv: " + (respText.Length > 300 ? respText[..300] : respText));
 
                 // 訊息可能不是 JSON，解析失敗以 null 表示。
                 JObject? respJson = null;
@@ -312,7 +324,7 @@ namespace BaseAI.Services
                 var funCalls = respJson["toolCall"]?["functionCalls"] as JArray;
                 if (funCalls != null)
                 {
-                    _Log.Debug($"GeminiLiveSvc Tool Call received: count={funCalls.Count}.");
+                    _Log.Debug($"{SvcName} Tool Call received: count={funCalls.Count}.");
 
                     // 工具呼叫需要由上層執行後，再透過 SendToolRespA 回傳結果。
                     yield return new LlmRespDto
@@ -335,7 +347,7 @@ namespace BaseAI.Services
                 if (isBreak || isTurnFinish)
                 {
                     _Log.Debug(
-                        $"GeminiLiveSvc OnLlmToWebTurnA serverContent: interrupted={isBreak}, " +
+                        $"{SvcName} OnLlmToWebTurnA serverContent: interrupted={isBreak}, " +
                         $"turnComplete={isTurnFinish}, inputTranscription={content?["inputTranscription"] != null}, " +
                         $"outputTranscription={content?["outputTranscription"] != null}.");
                 }
@@ -373,7 +385,6 @@ namespace BaseAI.Services
                 var outputTS = content?["outputTranscription"]?["text"]?.ToString();
                 if (!string.IsNullOrWhiteSpace(outputTS))
                 {
-                    //_Log.Debug("GeminiLiveSvc outputTranscription");
                     // outputAudioTranscription 會將模型語音轉成文字事件。
                     yield return new LlmRespDto
                     {
@@ -386,7 +397,7 @@ namespace BaseAI.Services
                 var inputTS = content?["inputTranscription"]?["text"]?.ToString();
                 if (!string.IsNullOrWhiteSpace(inputTS))
                 {
-                    _Log.Debug("GeminiLiveSvc inputTranscription: " + inputTS);
+                    _Log.Debug($"{SvcName} inputTranscription: " + inputTS);
                     yield return new LlmRespDto
                     {
                         Type = LlmRespTypeEnum.InputTranScript,
