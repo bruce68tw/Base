@@ -16,6 +16,7 @@
 | [ChromaSvc](../Services/ChromaSvc.cs) | 透過 Chroma HTTP API 讀寫向量集合。 |
 | [GeminiLiveBaseSvc](../Services/GeminiLiveBaseSvc.cs) | Gemini Live API 的共用基底類別，處理 setup、音訊／文字／工具收送與事件解析，提供模型差異 hook。 |
 | [GeminiLive31Svc](../Services/GeminiLive31Svc.cs) | Gemini 3.1 Flash Live Preview 的 Live API 實作，沿用基底設定。 |
+| [GeminiLive38Svc](../Services/GeminiLive38Svc.cs) | Gemini 3.8 Live 的 Live API 實作，將工具呼叫宣告為 BLOCKING；不含 Extended Thinking。 |
 | [GeminiLive40Svc](../Services/GeminiLive40Svc.cs) | Gemini 4 Live 的 Live API 實作，將工具呼叫宣告為 BLOCKING。 |
 | [GeminiSvc](../Services/GeminiSvc.cs) | 透過 Gemini HTTP API 處理文字問答、音訊轉錄與文字嵌入。 |
 | [QwenLiveSvc](../Services/QwenLiveSvc.cs) | Qwen Omni Realtime API 的 WebSocket 即時語音服務。 負責將共用 Live LLM DTO 轉換為 Qwen Realtime 事件，並將回應事件轉回 DTO。 |

@@ -25,7 +25,7 @@ namespace BaseAI.Services
         protected string SvcName => GetType().Name;
 
         /// <summary>
-        /// 是否在工具宣告加上 BLOCKING。Gemini 4 預設非同步（NON_BLOCKING），
+        /// 是否在工具宣告加上 BLOCKING。Gemini 3.8 與 4 預設非同步（NON_BLOCKING），
         /// 與現有 bridge 同步等待工具結果的契約不符，由子類別覆寫為 true。
         /// </summary>
         protected virtual bool BlockingTools => false;
