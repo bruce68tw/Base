@@ -1,12 +1,13 @@
 ﻿using Base.Models;
 using Newtonsoft.Json.Linq;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace Base.Services
 {
     /// <summary>
-    /// Db 的便利包裝；參數為名稱、值交錯配對，自建 Db 於正常完成後釋放，傳入的 Db 由呼叫端管理。
+    /// Db 的便利包裝；參數為名稱、值交錯配對，自建 Db 於操作結束後釋放，傳入的 Db 由呼叫端管理。
     /// </summary>
     public class _Db
     {
@@ -33,6 +34,15 @@ namespace Base.Services
             if (newDb) await db.DisposeAsync();
         }
 
+        private static async Task<T> UseDbA<T>(Db? db, Func<Db, Task<T>> runA)
+        {
+            if (db != null)
+                return await runA(db);
+
+            await using var ownDb = new Db();
+            return await runA(ownDb);
+        }
+
         #region GetRow(s)
         /// <summary>
         /// 取得第一列 JSON；無資料或失敗可為 null。
@@ -42,9 +52,7 @@ namespace Base.Services
         /// <param name="db">要沿用的資料庫物件</param>
         public static async Task<JObject?> GetRowA(string sql, List<object>? args = null, Db? db = null)
         {
-            //var newDb = CheckOpenDb(ref db);
             var rows = await GetRowsA(sql, args, db);
-            //await CheckCloseDbA(db!, newDb);
             return (rows == null || rows.Count == 0) 
                 ? null : (JObject)rows[0];
         }
@@ -55,12 +63,9 @@ namespace Base.Services
         /// <param name="sql">要執行或解析的 SQL 字串</param>
         /// <param name="args">依名稱和值交錯排列的 SQL 參數清單。</param>
         /// <param name="db">要沿用的資料庫物件</param>
-        public static async Task<JArray?> GetRowsA(string sql, List<object>? args = null, Db? db = null)
+        public static Task<JArray?> GetRowsA(string sql, List<object>? args = null, Db? db = null)
         {
-            var newDb = CheckOpenDb(ref db);
-            var rows = await db!.GetRowsA(sql, args);
-            await CheckCloseDbA(db, newDb);
-            return rows;
+            return UseDbA(db, conn => conn.GetRowsA(sql, args));
         }
         #endregion        
 
@@ -93,9 +98,7 @@ namespace Base.Services
         /// <param name="db">要沿用的資料庫物件</param>
         public static async Task<T?> GetModelA<T>(string sql, List<object>? args = null, Db? db = null)
         {
-            //var newDb = CheckOpenDb(ref db);
             var rows = await GetModelsA<T>(sql, args, db);
-            //await CheckCloseDbA(db!, newDb);
             return (rows == null || rows.Count == 0) 
                 ? default : rows[0];
         }
@@ -105,12 +108,9 @@ namespace Base.Services
         /// <param name="sql">要執行或解析的 SQL 字串</param>
         /// <param name="args">依名稱和值交錯排列的 SQL 參數清單。</param>
         /// <param name="db">要沿用的資料庫物件</param>
-        public static async Task<List<T>?> GetModelsA<T>(string sql, List<object>? args = null, Db? db = null)
+        public static Task<List<T>?> GetModelsA<T>(string sql, List<object>? args = null, Db? db = null)
         {
-            var newDb = CheckOpenDb(ref db);
-            var rows = await db!.GetModelsA<T>(sql, args);
-            await CheckCloseDbA(db, newDb);
-            return rows;
+            return UseDbA(db, conn => conn.GetModelsA<T>(sql, args));
         }
         #endregion
 
@@ -121,13 +121,9 @@ namespace Base.Services
         /// <param name="sql">要執行或解析的 SQL 字串</param>
         /// <param name="args">依名稱和值交錯排列的 SQL 參數清單。</param>
         /// <param name="db">要沿用的資料庫物件</param>
-        public static async Task<string?> GetStrA(string sql, List<object>? args = null, Db? db = null)
+        public static Task<string?> GetStrA(string sql, List<object>? args = null, Db? db = null)
         {
-            //var newDb = CheckOpenDb(ref db);
-            var list = await db!.GetStrsA(sql, args);
-            //await CheckCloseDbA(db, newDb);
-            return (list == null || list.Count == 0)
-                ? default : list[0];
+            return UseDbA(db, conn => conn.GetStrA(sql, args));
         }
 
         /// <summary>
@@ -136,12 +132,9 @@ namespace Base.Services
         /// <param name="sql">要執行或解析的 SQL 字串</param>
         /// <param name="args">依名稱和值交錯排列的 SQL 參數清單。</param>
         /// <param name="db">要沿用的資料庫物件</param>
-        public static async Task<List<string>?> GetStrsA(string sql, List<object>? args = null, Db? db = null)
+        public static Task<List<string>?> GetStrsA(string sql, List<object>? args = null, Db? db = null)
         {
-            var newDb = CheckOpenDb(ref db);
-            var list = await db!.GetStrsA(sql, args);
-            await CheckCloseDbA(db, newDb);
-            return list;
+            return UseDbA(db, conn => conn.GetStrsA(sql, args));
         }
         #endregion
 
@@ -152,13 +145,9 @@ namespace Base.Services
         /// <param name="sql">要執行或解析的 SQL 字串</param>
         /// <param name="args">依名稱和值交錯排列的 SQL 參數清單。</param>
         /// <param name="db">要沿用的資料庫物件</param>
-        public static async Task<int?> GetIntA(string sql, List<object>? args = null, Db? db = null)
+        public static Task<int?> GetIntA(string sql, List<object>? args = null, Db? db = null)
         {
-            //var newDb = CheckOpenDb(ref db);
-            var list = await db!.GetIntsA(sql, args);
-            //await CheckCloseDbA(db, newDb);
-            return (list == null || list.Count == 0)
-                ? default : list[0];
+            return UseDbA(db, conn => conn.GetIntA(sql, args));
         }
 
         /// <summary>
@@ -167,12 +156,9 @@ namespace Base.Services
         /// <param name="sql">要執行或解析的 SQL 字串</param>
         /// <param name="args">依名稱和值交錯排列的 SQL 參數清單。</param>
         /// <param name="db">要沿用的資料庫物件</param>
-        public static async Task<List<int?>?> GetIntsA(string sql, List<object>? args = null, Db? db = null)
+        public static Task<List<int?>?> GetIntsA(string sql, List<object>? args = null, Db? db = null)
         {
-            var newDb = CheckOpenDb(ref db);
-            var result = await db!.GetIntsA(sql, args);
-            await CheckCloseDbA(db, newDb);
-            return result;
+            return UseDbA(db, conn => conn.GetIntsA(sql, args));
         }
         #endregion
 
@@ -183,13 +169,9 @@ namespace Base.Services
         /// <param name="sql">要執行或解析的 SQL 字串</param>
         /// <param name="args">依名稱和值交錯排列的 SQL 參數清單。</param>
         /// <param name="db">要沿用的資料庫物件</param>
-        public static async Task<int> ExecSqlA(string sql, List<object>? args = null, Db? db = null)
+        public static Task<int> ExecSqlA(string sql, List<object>? args = null, Db? db = null)
         {
-            var newDb = CheckOpenDb(ref db);
-            var result = await db!.ExecSqlA(sql, args);
-            await CheckCloseDbA(db, newDb);
-            return result;
-            //return await new Db(dbStr).ExecSqlA(sql, args);
+            return UseDbA(db, conn => conn.ExecSqlA(sql, args));
         }
 
         /*
