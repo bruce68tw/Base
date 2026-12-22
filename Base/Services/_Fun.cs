@@ -382,6 +382,11 @@ namespace Base.Services
         }
         */
 
+        public static string GetDir(string path)
+        {
+            return path + DirSep;
+        }
+
         /// <summary>
         /// 先備妥 Config 再設定全域模式、DI 與 DB 格式，必要時原地解密組態；成功回傳空字串，不驗證連線。
         /// </summary>
@@ -466,8 +471,8 @@ offset {2} rows fetch next {3} rows only
                     break;
 
                 case DbTypeEnum.MySql:
-                    DbDtFmt = "YYYY-MM-DD HH:mm:SS";
-                    DbDateFmt = "YYYY-MM-DD";
+                    DbDtFmt = "yyyy-MM-dd HH:mm:ss";
+                    DbDateFmt = "yyyy-MM-dd";
                     UniqueKeyErrorNo = [1062]; //todo:test
 
                     ReadPageSql = @"
@@ -479,8 +484,8 @@ limit {2},{3}
                     break;
 
                 case DbTypeEnum.Oracle:
-                    DbDtFmt = "YYYY/MM/DD HH24:MI:SS";
-                    DbDateFmt = "YYYY/MM/DD";
+                    DbDtFmt = "yyyy/MM/dd HH:mm:ss";
+                    DbDateFmt = "yyyy/MM/dd";
                     UniqueKeyErrorNo = [1]; //todo:test
 
                     //for Oracle 12c after(same as mssql)

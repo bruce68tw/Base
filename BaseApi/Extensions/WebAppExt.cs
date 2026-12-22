@@ -26,12 +26,12 @@ namespace BaseApi.Services
     {
         /// <summary>依應用程式內的類別名稱建立背景工作，並透過服務容器提供建構式參數。</summary>
         /// <param name="builder">用來註冊背景總管及取得應用程式組件名稱。</param>
-        /// <param name="jobDtos">各背景工作的服務類別名稱、啟用狀態及輪詢間隔。</param>
+        /// <param name="jobs">各背景工作的服務類別名稱、啟用狀態及輪詢間隔。</param>
         public static WebApplicationBuilder SetCmdJobs(this WebApplicationBuilder builder,
-            CmdJobDto[] jobDtos)
+            CmdJobDto[] jobs)
         {
             const string preError = "WebAppExt.cs SetCmdJobs Failed: ";
-            var jobs = new List<(string Name, TimeSpan Gap, Type JobType)>();
+            var workJobs = new List<(string Name, TimeSpan Gap, Type JobType)>();
             Type[] appTypes;
             try
             {
@@ -44,17 +44,17 @@ namespace BaseApi.Services
             }
 
             var names = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var dto in jobDtos)
+            foreach (var job in jobs)
             {
-                if (dto?.Enabled != true) continue;
-                var name = dto.SvcName?.Trim() ?? "";
+                if (job?.Enabled != true) continue;
+                var name = job.SvcName?.Trim() ?? "";
                 if (name.Length == 0)
                 {
                     _Log.Error(preError + "SvcName is need.");
                     continue;
                 }
-                if (!double.IsFinite(dto.GapMinutes) || dto.GapMinutes < 1 ||
-                    dto.GapMinutes > (uint.MaxValue - 1) / 60_000d)
+                if (!double.IsFinite(job.GapMinutes) || job.GapMinutes < 1 ||
+                    job.GapMinutes > (uint.MaxValue - 1) / 60_000d)
                 {
                     _Log.Error(preError + $"GapMinutes should more than 1.({name})");
                     continue;
@@ -86,15 +86,15 @@ namespace BaseApi.Services
                     _Log.Error(preError + $"SvcName duplicated.({name})");
                     continue;
                 }
-                jobs.Add((name, TimeSpan.FromMinutes(dto.GapMinutes), jobType));
+                workJobs.Add((name, TimeSpan.FromMinutes(job.GapMinutes), jobType));
             }
 
             builder.Services.AddHostedService(provider =>
             {
-                var runJobs = new (string Name, TimeSpan Gap, Func<CancellationToken, Task> RunOnceA)[jobs.Count];
-                for (var i = 0; i < jobs.Count; i++)
+                var runJobs = new (string Name, TimeSpan Gap, Func<CancellationToken, Task> RunOnceA)[workJobs.Count];
+                for (var i = 0; i < workJobs.Count; i++)
                 {
-                    var (name, gap, jobType) = jobs[i];
+                    var (name, gap, jobType) = workJobs[i];
                     // 每輪執行時才建立工作及 DI 範圍，並在該輪結束後釋放。
                     runJobs[i] = (name, gap,
                         ct => RunCmdJobA(provider, jobType, ct));

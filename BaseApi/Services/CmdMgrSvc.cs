@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 namespace BaseApi.Services
 {
     /// <summary>在網站啟動後，依傳入的工作陣列分別執行各項排程。</summary>
-    public sealed class CmdMgrSvc(
+    public class CmdMgrSvc(
         (string Name, TimeSpan Gap, Func<CancellationToken, Task> RunOnceA)[] jobs, IHostApplicationLifetime lifetime,
         CmdMgrWakeSvc? wakeSvc = null) : BackgroundService
     {

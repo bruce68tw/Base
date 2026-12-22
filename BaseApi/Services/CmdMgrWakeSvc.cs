@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 namespace BaseApi.Services
 {
     /// <summary>保留一筆程序內喚醒訊號，供單一背景總管輪詢使用。</summary>
-    public sealed class CmdMgrWakeSvc : IDisposable
+    public class CmdMgrWakeSvc : IDisposable
     {
         private readonly SemaphoreSlim _signal = new(0, 1);
 
