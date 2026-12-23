@@ -3,7 +3,7 @@
     /// <summary>
     /// 輸入欄位的 pattern 設定；None 由前端欄位產生器視為不設 pattern。
     /// </summary>
-    public class InputPatternEstr
+    public class InputPtnEstr
     {
         /// <summary>
         /// 不限制此 pattern，並非只允許中文。

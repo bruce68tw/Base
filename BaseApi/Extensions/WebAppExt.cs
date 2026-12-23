@@ -1,5 +1,4 @@
-using Base.Interfaces;
-﻿using Base.Models;
+using Base.Models;
 using Base.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.CookiePolicy;
@@ -10,119 +9,23 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
-using System.Reflection;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace BaseApi.Services
 {
     /// <summary>提供 ASP.NET Core builder 與 app 的 MVC、靜態檔案及中介軟體設定擴充方法。</summary>
     public static class WebAppExt
     {
-        /// <summary>依應用程式內的類別名稱建立背景工作，並透過服務容器提供建構式參數。</summary>
-        /// <param name="builder">用來註冊背景總管及取得應用程式組件名稱。</param>
-        /// <param name="jobs">各背景工作的服務類別名稱、啟用狀態及輪詢間隔。</param>
-        public static WebApplicationBuilder SetCmdJobs(this WebApplicationBuilder builder,
-            CmdJobDto[] jobs)
+        /// <summary>註冊管理庫背景排程與手動喚醒服務。</summary>
+        public static WebApplicationBuilder SetCmdMgr(this WebApplicationBuilder builder)
         {
-            const string preError = "WebAppExt.cs SetCmdJobs Failed: ";
-            var workJobs = new List<(string Name, TimeSpan Gap, Type JobType)>();
-            Type[] appTypes;
-            try
-            {
-                appTypes = Assembly.Load(new AssemblyName(builder.Environment.ApplicationName)).GetTypes();
-            }
-            catch (Exception error)
-            {
-                _Log.Error(preError + error.GetType().Name);
-                return builder;
-            }
-
-            var names = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var job in jobs)
-            {
-                if (job?.Enabled != true) continue;
-                var name = job.SvcName?.Trim() ?? "";
-                if (name.Length == 0)
-                {
-                    _Log.Error(preError + "SvcName is need.");
-                    continue;
-                }
-                if (!double.IsFinite(job.GapMinutes) || job.GapMinutes < 1 ||
-                    job.GapMinutes > (uint.MaxValue - 1) / 60_000d)
-                {
-                    _Log.Error(preError + $"GapMinutes should more than 1.({name})");
-                    continue;
-                }
-
-                // 只接受名稱唯一且實作 ICmdJobSvc 的具體類別。
-                Type? jobType = null;
-                var ambiguous = false;
-                foreach (var type in appTypes)
-                {
-                    if (!type.IsClass || type.IsAbstract || type.ContainsGenericParameters ||
-                        !typeof(ICmdJobSvc).IsAssignableFrom(type) ||
-                        !string.Equals(type.Name, name, StringComparison.Ordinal))
-                        continue;
-                    if (jobType != null)
-                    {
-                        ambiguous = true;
-                        break;
-                    }
-                    jobType = type;
-                }
-                if (ambiguous || jobType == null)
-                {
-                    _Log.Error(preError + $"SvcName not existed or duplicated.({name})");
-                    continue;
-                }
-                if (!names.Add(name))
-                {
-                    _Log.Error(preError + $"SvcName duplicated.({name})");
-                    continue;
-                }
-                workJobs.Add((name, TimeSpan.FromMinutes(job.GapMinutes), jobType));
-            }
-
-            builder.Services.AddHostedService(provider =>
-            {
-                var runJobs = new (string Name, TimeSpan Gap, Func<CancellationToken, Task> RunOnceA)[workJobs.Count];
-                for (var i = 0; i < workJobs.Count; i++)
-                {
-                    var (name, gap, jobType) = workJobs[i];
-                    // 每輪執行時才建立工作及 DI 範圍，並在該輪結束後釋放。
-                    runJobs[i] = (name, gap,
-                        ct => RunCmdJobA(provider, jobType, ct));
-                }
-
-                // 喚醒服務(CmdMgrWakeSvc)只由背景總管接收
-                return new CmdMgrSvc(runJobs, provider.GetRequiredService<IHostApplicationLifetime>(),
-                    provider.GetService<CmdMgrWakeSvc>());
-            });
+            builder.Services.TryAddSingleton<CmdMgrWakeSvc>();
+            builder.Services.AddHostedService<CmdMgrSvc>();
             return builder;
-        }
-
-        private static async Task RunCmdJobA(IServiceProvider provider, Type jobType, CancellationToken ct)
-        {
-            // 各批次擁有獨立的 DI 範圍，工作結束後一起釋放資源。
-            await using var scope = provider.CreateAsyncScope();
-            var job = (ICmdJobSvc)ActivatorUtilities.CreateInstance(scope.ServiceProvider, jobType);
-            try
-            {
-                await job.RunA(ct);
-            }
-            finally
-            {
-                if (job is IAsyncDisposable asyncDisposable)
-                    await asyncDisposable.DisposeAsync();
-                else if (job is IDisposable disposable)
-                    disposable.Dispose();
-            }
         }
 
         /// <summary>

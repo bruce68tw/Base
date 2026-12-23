@@ -28,9 +28,9 @@ namespace BaseWeb.Models
         public string FnOnFind { get; set; } = "";
 
         /// <summary>
-        /// 限制輸入字元，對應後端 InputPatternEstr.cs, 預設可輸入英數字
+        /// 限制輸入字元，對應後端 InputPtnEstr.cs, 預設可輸入英數字
         /// </summary>
-        public string Pattern { get; set; } = InputPatternEstr.EngNumExt;
+        public string Pattern { get; set; } = InputPtnEstr.EngNumExt;
 
     }
 }

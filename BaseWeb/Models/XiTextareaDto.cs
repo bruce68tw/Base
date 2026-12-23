@@ -25,6 +25,6 @@ namespace BaseWeb.Models
         /// <summary>
         /// 同 XiTextDto
         /// </summary>
-        public string Pattern { get; set; } = InputPatternEstr.EngNumExt;
+        public string Pattern { get; set; } = InputPtnEstr.EngNumExt;
     }
 }

@@ -11,9 +11,69 @@ namespace BaseAI.Services
     /// <param name="embedUrl">傳給基底服務的文字嵌入端點，可為空字串。</param>
     /// <param name="embedDim">傳給基底服務的預期向量維度。</param>
     /// <param name="ffmpegPath">轉換壓縮音訊時使用的 FFmpeg 路徑或命令名稱。</param>
-    public class GeminiSvc(string llmUrl, string embedUrl = "", int embedDim = 0, string ffmpegPath = "ffmpeg") :
+    public class GeminiSvc(string llmUrl, string embedUrl = "", int embedDim = 0, string ffmpegPath = "ffmpeg", string ttsApiKey = "") :
         AbLlmSvc(llmUrl, embedUrl, embedDim)
     {
+        /// <summary>透過一般 generateContent TTS API 生成單聲道 WAV。</summary>
+        public override async Task<byte[]?> TtsA(string text, string model, string voiceName, CancellationToken ct = default)
+        {
+            try
+            {
+                ct.ThrowIfCancellationRequested();
+                if (string.IsNullOrWhiteSpace(text) || string.IsNullOrWhiteSpace(ttsApiKey) ||
+                    string.IsNullOrWhiteSpace(model) || string.IsNullOrWhiteSpace(voiceName))
+                    return null;
+
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeout.CancelAfter(TimeSpan.FromMinutes(5));
+                using var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+                using var request = new HttpRequestMessage(HttpMethod.Post,
+                    "https://generativelanguage.googleapis.com/v1beta/models/" + Uri.EscapeDataString(model) + ":generateContent");
+                request.Headers.Add("x-goog-api-key", ttsApiKey);
+                request.Content = JsonContent.Create(new
+                {
+                    contents = new[] { new { parts = new[] { new { text } } } },
+                    generationConfig = new
+                    {
+                        responseModalities = new[] { "AUDIO" },
+                        speechConfig = new { voiceConfig = new { prebuiltVoiceConfig = new { voiceName } } }
+                    }
+                });
+                using var response = await client.SendAsync(request, timeout.Token);
+                if (!response.IsSuccessStatusCode)
+                {
+                    _Log.Error("Gemini TtsA HTTP " + (int)response.StatusCode);
+                    return null;
+                }
+                var result = JObject.Parse(await response.Content.ReadAsStringAsync(timeout.Token));
+                var candidate = result["candidates"]?.First;
+                if (candidate?["finishReason"]?.Value<string>() != "STOP")
+                    return null;
+                var parts = candidate["content"]?["parts"] as JArray;
+                var audioParts = parts?.Where(part => part["inlineData"] != null).ToArray();
+                if (audioParts == null || audioParts.Length != 1)
+                    return null;
+                var data = audioParts[0]["inlineData"]!;
+                var mime = data["mimeType"]?.Value<string>() ?? "";
+                var match = System.Text.RegularExpressions.Regex.Match(mime,
+                    @"^audio/(?:L16|pcm);.*rate=(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (!match.Success)
+                    return null;
+                var audio = Convert.FromBase64String(data["data"]!.Value<string>()!);
+                if (audio.Length == 0 || audio.Length % 2 != 0 || audio.Length > 10 * 1024 * 1024 - 44)
+                    return null;
+                return await _Voice.ToWavA(audio, "audio/pcm", int.Parse(match.Groups[1].Value), 1, 16, ct: timeout.Token);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception error)
+            {
+                _Log.Error("Gemini TtsA failed: " + error.GetType().Name);
+                return null;
+            }
+        }
         private static readonly TimeSpan SttTimeout = TimeSpan.FromSeconds(20);
 
         private string Fail(string message)

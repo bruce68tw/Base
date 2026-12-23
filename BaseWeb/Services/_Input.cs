@@ -115,7 +115,7 @@ namespace BaseWeb.Services
         /// <param name="pattern">瀏覽器使用的 HTML pattern 規則</param>
         public static string GetPattern(string pattern)
         {
-            return (string.IsNullOrEmpty(pattern) || pattern == InputPatternEstr.None)
+            return (string.IsNullOrEmpty(pattern) || pattern == InputPtnEstr.None)
                 ? ""
                 : " pattern='" + pattern + "'";
         }

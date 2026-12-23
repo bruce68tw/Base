@@ -1,4 +1,4 @@
-﻿namespace BaseAI.Interfaces
+namespace BaseAI.Interfaces
 {
     //LLM 包含 llm、文字轉嵌入向量功能
     /// <summary>提供文字問答、音訊辨識與文字嵌入的抽象基底，並管理供衍生實作使用的 HTTP 用戶端。</summary>
@@ -34,6 +34,12 @@
         public abstract Task<string> SttA(
             ReadOnlyMemory<byte> audioData, string mimeType, string prompt, List<string> keywords, CancellationToken ct = default);
 
+        /// <summary>將文字生成完整 WAV；未支援或失敗回傳 null，呼叫端取消會傳遞例外。</summary>
+        public virtual Task<byte[]?> TtsA(string text, string model, string voiceName, CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult<byte[]?>(null);
+        }
         //文字轉嵌入向量
         /// <summary>將文字轉為嵌入向量，失敗及空值約定依衍生實作。</summary>
         /// <param name="text">要向量化的文字。</param>
